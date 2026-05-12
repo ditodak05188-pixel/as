@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="AS관리">
+  <meta name="theme-color" content="#5349B7">
+  <title>AS 접수 관리</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #5349B7;
+      --primary-light: #EEEDFE;
+      --primary-mid: #AFA9EC;
+      --primary-dark: #3C3489;
+      --bg: #F4F4F6;
+      --surface: #FFFFFF;
+      --surface2: #F4F4F6;
+      --border: rgba(0,0,0,0.10);
+      --border2: rgba(0,0,0,0.18);
+      --text: #1A1A1A;
+      --text2: #666666;
+      --text3: #999999;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #7F77DD;
+        --primary-light: #26215C;
+        --primary-mid: #534AB7;
+        --primary-dark: #AFA9EC;
+        --bg: #111113;
+        --surface: #1E1E22;
+        --surface2: #2A2A30;
+        --border: rgba(255,255,255,0.10);
+        --border2: rgba(255,255,255,0.18);
+        --text: #F0F0F0;
+        --text2: #A0A0A8;
+        --text3: #666670;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; font-family: -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; background: var(--bg); color: var(--text); }
+    .app { max-width: 430px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
+
+    /* Header */
+    .header { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 14px 16px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 100; }
+    .header h1 { font-size: 17px; font-weight: 600; color: var(--text); flex: 1; }
+    .back-btn { display: none; background: none; border: none; color: var(--text2); cursor: pointer; padding: 2px; }
+    .header-action { background: none; border: none; color: var(--primary); font-size: 14px; cursor: pointer; font-weight: 500; padding: 4px 8px; }
+
+    /* Tab bar */
+    .tab-bar { display: flex; background: var(--surface); border-bottom: 0.5px solid var(--border); position: sticky; top: 49px; z-index: 99; }
+    .tab-btn { flex: 1; padding: 10px 4px 8px; text-align: center; font-size: 10px; color: var(--text3); cursor: pointer; border: none; border-bottom: 2px solid transparent; background: none; font-family: inherit; transition: all 0.15s; }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+    .tab-btn i { font-size: 22px; display: block; margin-bottom: 2px; }
+
+    /* Screens */
+    .screen { display: none; padding: 16px; padding-bottom: 100px; flex: 1; overflow-y: auto; }
+    .screen.active { display: block; }
+
+    /* Stat grid */
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
+    .stat-card { background: var(--surface); border-radius: var(--radius-md); border: 0.5px solid var(--border); padding: 14px; }
+    .stat-card .num { font-size: 26px; font-weight: 700; color: var(--text); }
+    .stat-card .lbl { font-size: 12px; color: var(--text2); margin-top: 2px; }
+    .stat-card .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; margin-top: 6px; font-weight: 500; }
+
+    /* Section */
+    .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* AS cards */
+    .as-card { background: var(--surface); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 14px 16px; margin-bottom: 10px; cursor: pointer; transition: transform 0.1s, background 0.1s; }
+    .as-card:active { transform: scale(0.98); background: var(--surface2); }
+    .as-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .as-id { font-size: 12px; color: var(--text3); font-weight: 500; }
+    .as-status { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+    .s-new    { background: #E6F1FB; color: #0C447C; }
+    .s-progress { background: #FAEEDA; color: #633806; }
+    .s-done   { background: #EAF3DE; color: #27500A; }
+    .s-waiting { background: #FBEAF0; color: #72243E; }
+    @media (prefers-color-scheme: dark) {
+      .s-new    { background: #042C53; color: #85B7EB; }
+      .s-progress { background: #412402; color: #FAC775; }
+      .s-done   { background: #173404; color: #C0DD97; }
+      .s-waiting { background: #4B1528; color: #F4C0D1; }
+    }
+    .as-name { font-size: 16px; font-weight: 600; color: var(--text); }
+    .as-desc { font-size: 13px; color: var(--text2); margin-top: 3px; }
+    .as-footer { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 12px; color: var(--text3); }
+
+    /* Search */
+    .search-bar { display: flex; align-items: center; gap: 8px; background: var(--surface2); border-radius: var(--radius-md); padding: 10px 14px; margin-bottom: 12px; border: 0.5px solid var(--border); }
+    .search-bar i { color: var(--text3); font-size: 18px; flex-shrink: 0; }
+    .search-bar input { background: none; border: none; font-size: 14px; color: var(--text); flex: 1; outline: none; font-family: inherit; }
+    .search-bar input::placeholder { color: var(--text3); }
+
+    /* Filter chips */
+    .filter-row { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .filter-row::-webkit-scrollbar { display: none; }
+    .chip { white-space: nowrap; padding: 6px 14px; border-radius: 20px; border: 0.5px solid var(--border2); font-size: 13px; background: var(--surface); cursor: pointer; font-family: inherit; color: var(--text2); transition: all 0.15s; }
+    .chip.active { background: var(--primary-light); border-color: var(--primary-mid); color: var(--primary-dark); font-weight: 600; }
+    @media (prefers-color-scheme: dark) { .chip.active { color: var(--primary-dark); } }
+
+    /* FAB */
+    .fab { position: fixed; bottom: 88px; right: 20px; width: 56px; height: 56px; border-radius: 50%; background: var(--primary); color: white; border: none; cursor: pointer; font-size: 28px; display: flex; align-items: center; justify-content: center; z-index: 200; box-shadow: 0 4px 16px rgba(83,73,183,0.35); transition: transform 0.15s; }
+    .fab:active { transform: scale(0.93); }
+
+    /* Form */
+    .form-card { background: var(--surface); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 16px; margin-bottom: 14px; }
+    .form-card .card-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .form-group { margin-bottom: 14px; }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-group label { font-size: 13px; color: var(--text2); display: block; margin-bottom: 6px; font-weight: 500; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; border: 0.5px solid var(--border2); border-radius: var(--radius-sm);
+      padding: 11px 13px; font-size: 15px; background: var(--surface2); color: var(--text);
+      font-family: inherit; outline: none; transition: border-color 0.15s;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); }
+    .form-group textarea { height: 90px; resize: none; }
+    .submit-btn { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: var(--radius-lg); font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 4px; font-family: inherit; transition: opacity 0.15s; }
+    .submit-btn:active { opacity: 0.85; }
+
+    /* Detail */
+    .detail-card { background: var(--surface); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 16px; margin-bottom: 12px; }
+    .detail-card .card-title { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .detail-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 9px 0; border-bottom: 0.5px solid var(--border); font-size: 14px; gap: 12px; }
+    .detail-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .detail-lbl { color: var(--text2); flex-shrink: 0; }
+    .detail-val { color: var(--text); font-weight: 500; text-align: right; }
+    .detail-hero { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+    .detail-hero-name { font-size: 22px; font-weight: 700; color: var(--text); }
+    .detail-hero-phone { font-size: 14px; color: var(--text2); margin-top: 3px; }
+
+    /* Timeline */
+    .timeline { }
+    .tl-item { display: flex; gap: 14px; }
+    .tl-left { display: flex; flex-direction: column; align-items: center; width: 16px; flex-shrink: 0; }
+    .tl-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); flex-shrink: 0; margin-top: 3px; }
+    .tl-dot.pending { background: var(--border2); }
+    .tl-line { width: 2px; flex: 1; background: var(--border); min-height: 18px; margin: 3px 0; }
+    .tl-right { padding-bottom: 16px; flex: 1; }
+    .tl-label { font-size: 14px; font-weight: 600; color: var(--text); }
+    .tl-label.pending { color: var(--text3); font-weight: 400; }
+    .tl-time { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+    /* Customer */
+    .customer-card { background: var(--surface); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 14px 16px; margin-bottom: 10px; cursor: pointer; display: flex; align-items: center; gap: 14px; transition: background 0.1s; }
+    .customer-card:active { background: var(--surface2); }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: var(--primary); flex-shrink: 0; }
+    .cust-name { font-size: 15px; font-weight: 600; color: var(--text); }
+    .cust-info { font-size: 12px; color: var(--text2); margin-top: 3px; }
+
+    /* Chart */
+    .chart-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; }
+    .chart-lbl { width: 50px; color: var(--text2); flex-shrink: 0; text-align: right; font-size: 12px; }
+    .bar-bg { flex: 1; height: 20px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+    .bar-val { width: 28px; color: var(--text); font-weight: 600; font-size: 13px; }
+
+    /* Bottom nav safe area */
+    .bottom-safe { height: env(safe-area-inset-bottom, 0px); background: var(--surface); }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 48px 24px; color: var(--text3); font-size: 14px; }
+    .empty i { font-size: 48px; display: block; margin-bottom: 12px; opacity: 0.4; }
+
+    /* Action buttons row */
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+    .btn-outline { padding: 13px; border-radius: var(--radius-md); border: 0.5px solid var(--primary); color: var(--primary); background: transparent; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+    .btn-outline:active { background: var(--primary-light); }
+    .btn-solid { padding: 13px; border-radius: var(--radius-md); border: none; background: var(--primary); color: white; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; }
+    .btn-solid:active { opacity: 0.85; }
+    .btn-danger { padding: 13px; border-radius: var(--radius-md); border: 0.5px solid #E24B4A; color: #E24B4A; background: transparent; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s; width: 100%; margin-top: 10px; }
+    .btn-danger:active { background: #FCEBEB; }
+
+    /* 스와이프 삭제 */
+    .swipe-wrap { position: relative; overflow: hidden; border-radius: var(--radius-lg); margin-bottom: 10px; }
+    .swipe-delete-btn { position: absolute; right: 0; top: 0; bottom: 0; width: 80px; background: #E24B4A; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4px; color: white; font-size: 11px; font-weight: 600; cursor: pointer; border: none; }
+    .swipe-delete-btn i { font-size: 20px; }
+    .swipe-inner { transition: transform 0.2s ease; will-change: transform; }
+    .swipe-inner .as-card { margin-bottom: 0; border-radius: var(--radius-lg); }
+
+    /* 확인 모달 */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 500; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    .modal-overlay.show { opacity: 1; pointer-events: all; }
+    .modal-sheet { background: var(--surface); border-radius: var(--radius-xl) var(--radius-xl) 0 0; padding: 20px 20px 36px; width: 100%; max-width: 430px; transform: translateY(100%); transition: transform 0.25s ease; }
+    .modal-overlay.show .modal-sheet { transform: translateY(0); }
+    .modal-title { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .modal-desc { font-size: 14px; color: var(--text2); margin-bottom: 20px; line-height: 1.5; }
+    .modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-cancel { padding: 14px; border-radius: var(--radius-md); border: 0.5px solid var(--border2); background: var(--surface2); font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; color: var(--text); }
+    .modal-confirm { padding: 14px; border-radius: var(--radius-md); border: none; background: #E24B4A; color: white; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .status-opt-btn { width:100%; display:flex; align-items:center; padding:12px 14px; border-radius:var(--radius-md); border:0.5px solid var(--border); background:var(--surface2); cursor:pointer; font-family:inherit; transition:background 0.15s; }
+    .status-opt-btn:active { background:var(--border); }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1A1A2E; color: white; padding: 12px 20px; border-radius: var(--radius-md); font-size: 14px; z-index: 300; opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <button class="back-btn" id="backBtn" onclick="goBack()"><i class="ti ti-arrow-left" style="font-size:24px"></i></button>
+    <h1 id="headerTitle">AS 관리</h1>
+    <button class="header-action" id="headerAction" onclick="showTab('form')" style="display:none">+ 접수</button>
+  </div>
+
+  <div class="tab-bar" id="tabBar">
+    <button class="tab-btn active" onclick="showTab('home')" id="tab-home"><i class="ti ti-home"></i>홈</button>
+    <button class="tab-btn" onclick="showTab('customers')" id="tab-customers"><i class="ti ti-users"></i>고객</button>
+    <button class="tab-btn" onclick="showTab('stats')" id="tab-stats"><i class="ti ti-chart-bar"></i>통계</button>
+    <button class="tab-btn" onclick="showTab('settings')" id="tab-settings"><i class="ti ti-settings"></i>설정</button>
+  </div>
+
+  <!-- 홈 -->
+  <div class="screen active" id="screen-home">
+    <div style="margin-bottom:16px">
+      <p style="font-size:13px;color:var(--text2);margin-bottom:3px" id="todayDate"></p>
+      <p style="font-size:20px;font-weight:700;color:var(--text)">오늘의 현황</p>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="num" id="statTotal">0</div>
+        <div class="lbl">전체 접수</div>
+        <div class="badge" style="background:var(--primary-light);color:var(--primary);">이번 달</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="statNew">0</div>
+        <div class="lbl">신규 접수</div>
+        <div class="badge s-new">대기 중</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="statProgress">0</div>
+        <div class="lbl">처리 중</div>
+        <div class="badge s-progress">진행 중</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="statDone">0</div>
+        <div class="lbl">처리 완료</div>
+        <div class="badge s-done">이번 달</div>
+      </div>
+    </div>
+    <div class="section-header">
+      <span class="section-title">접수 목록</span>
+    </div>
+    <div class="search-bar">
+      <i class="ti ti-search"></i>
+      <input type="text" placeholder="고객명 또는 접수번호 검색" oninput="filterHome(this.value)" id="homeSearch">
+    </div>
+    <div class="filter-row" id="homeFilters">
+      <button class="chip active" onclick="setFilter('all',this)">전체</button>
+      <button class="chip" onclick="setFilter('new',this)">접수완료</button>
+      <button class="chip" onclick="setFilter('progress',this)">처리 중</button>
+      <button class="chip" onclick="setFilter('done',this)">처리 완료</button>
+    </div>
+    <div id="homeList"></div>
+  </div>
+
+  <!-- 고객 -->
+  <div class="screen" id="screen-customers">
+    <div class="search-bar">
+      <i class="ti ti-search"></i>
+      <input type="text" placeholder="고객 검색" oninput="filterCustomers(this.value)">
+    </div>
+    <div id="customerList"></div>
+  </div>
+
+  <!-- 통계 -->
+  <div class="screen" id="screen-stats">
+    <div class="section-title" style="margin-bottom:12px">월별 접수 현황</div>
+    <div class="detail-card">
+      <div id="monthChart"></div>
+    </div>
+    <div class="section-title" style="margin-bottom:12px;margin-top:4px">유형별 분포</div>
+    <div class="detail-card" id="typeChart"></div>
+    <div class="stat-grid" style="margin-top:14px">
+      <div class="stat-card"><div class="num" id="avgCost">-</div><div class="lbl">평균 수리비</div></div>
+      <div class="stat-card"><div class="num">2.4일</div><div class="lbl">평균 처리 기간</div></div>
+    </div>
+  </div>
+
+  <!-- 신규 접수 폼 -->
+  <div class="screen" id="screen-form">
+    <div class="form-card">
+      <div class="card-title" id="form-title">신규 접수</div>
+      <div class="form-group">
+        <label>발주처</label>
+        <input type="text" id="f-client" placeholder="회사명 또는 발주처명">
+      </div>
+      <div class="form-group">
+        <label>고객명 *</label>
+        <input type="text" id="f-name" placeholder="홍길동">
+      </div>
+      <div class="form-group">
+        <label>연락처 *</label>
+        <input type="tel" id="f-phone" placeholder="010-0000-0000">
+      </div>
+      <div class="form-group">
+        <label>접수 날짜</label>
+        <input type="date" id="f-date">
+      </div>
+    </div>
+    <div class="form-card">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+        AS 정보
+        <button onclick="showTab('type-manage')" style="background:none;border:none;color:var(--primary);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;padding:2px 0">유형 관리 ›</button>
+      </div>
+      <div class="form-group">
+        <label>AS 유형 *</label>
+        <select id="f-type"></select>
+      </div>
+      <div class="form-group">
+        <label>고장증상</label>
+        <input type="text" id="f-model" placeholder="예) 화면 깨짐, 전원 불량">
+      </div>
+      <div class="form-group">
+        <label>처리내역</label>
+        <textarea id="f-symptom" placeholder="처리 내역을 입력해주세요"></textarea>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:6px">
+          처리완료 일자
+          <span style="font-size:11px;color:var(--primary);font-weight:500;background:var(--primary-light);padding:2px 7px;border-radius:10px;">입력 시 자동 완료처리</span>
+        </label>
+        <input type="date" id="f-donedate" onchange="onDoneDateChange(this.value)">
+      </div>
+    </div>
+    <div class="form-card">
+      <div class="card-title">비용</div>
+      <div class="form-group">
+        <label>예상 수리비 (원)</label>
+        <input type="number" id="f-cost" placeholder="0">
+      </div>
+    </div>
+    <button class="submit-btn" onclick="submitForm()"><span id="submit-btn-label">접수 등록</span></button>
+  </div>
+
+  <!-- 상세 화면 -->
+  <div class="screen" id="screen-detail">
+    <div class="detail-card">
+      <div class="detail-hero">
+        <div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:2px" id="d-client"></div>
+          <div class="detail-hero-name" id="d-name"></div>
+          <div class="detail-hero-phone" id="d-phone"></div>
+        </div>
+        <span class="as-status" id="d-status"></span>
+      </div>
+      <div style="font-size:12px;color:var(--text3)" id="d-id"></div>
+    </div>
+    <div class="detail-card">
+      <div class="card-title">AS 정보</div>
+      <div class="detail-row"><span class="detail-lbl">AS 유형</span><span class="detail-val" id="d-type"></span></div>
+      <div class="detail-row"><span class="detail-lbl">고장증상</span><span class="detail-val" id="d-model"></span></div>
+      <div class="detail-row"><span class="detail-lbl">처리내역</span><span class="detail-val" id="d-symptom"></span></div>
+      <div class="detail-row" id="d-donedate-row" style="display:none"><span class="detail-lbl">완료 일자</span><span class="detail-val" id="d-donedate"></span></div>
+      <div class="detail-row"><span class="detail-lbl">예상 비용</span><span class="detail-val" id="d-cost"></span></div>
+    </div>
+    <div class="detail-card">
+      <div class="card-title">처리 현황</div>
+      <div class="timeline">
+        <div class="tl-item">
+          <div class="tl-left"><div class="tl-dot" id="dot-new"></div><div class="tl-line"></div></div>
+          <div class="tl-right"><div class="tl-label" id="lbl-new">접수완료</div><div class="tl-time" id="d-date"></div></div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-left"><div class="tl-dot pending" id="dot-diag"></div><div class="tl-line"></div></div>
+          <div class="tl-right"><div class="tl-label pending" id="lbl-diag">처리 중</div><div class="tl-time" id="time-diag">대기</div></div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-left"><div class="tl-dot pending" id="dot-done"></div></div>
+          <div class="tl-right"><div class="tl-label pending" id="lbl-done">처리 완료</div><div class="tl-time" id="time-done">대기</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="action-row">
+      <button class="btn-outline" onclick="changeStatus()">상태 변경</button>
+      <button class="btn-solid" onclick="openEditForm()">수정하기</button>
+    </div>
+    <button class="btn-danger" onclick="confirmDelete()"><i class="ti ti-trash" style="font-size:15px;vertical-align:-2px"></i> 접수 삭제</button>
+    <button onclick="showTab('home')" style="width:100%;margin-top:10px;padding:13px;border-radius:var(--radius-md);border:0.5px solid var(--border2);background:var(--surface2);color:var(--text2);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;">
+      <i class="ti ti-home" style="font-size:17px;vertical-align:-2px"></i> 홈으로
+    </button>
+  </div>
+
+  <!-- 설정 화면 -->
+  <div class="screen" id="screen-settings">
+
+    <div class="form-card">
+      <div class="card-title">시놀로지 NAS 백업 설정</div>
+      <div class="form-group">
+        <label>NAS 주소</label>
+        <input type="text" id="nas-host" placeholder="예) 192.168.0.10 또는 mynas.synology.me">
+        <p style="font-size:11px;color:var(--text3);margin-top:5px">내부망: 192.168.x.x / 외부망: DDNS 주소</p>
+      </div>
+      <div class="form-group">
+        <label>포트</label>
+        <input type="number" id="nas-port" placeholder="5006 (HTTPS 기본값)">
+      </div>
+      <div class="form-group">
+        <label>사용자 이름</label>
+        <input type="text" id="nas-user" placeholder="시놀로지 계정 ID">
+      </div>
+      <div class="form-group">
+        <label>비밀번호</label>
+        <input type="password" id="nas-pass" placeholder="시놀로지 계정 비밀번호">
+      </div>
+      <div class="form-group">
+        <label>저장 경로</label>
+        <input type="text" id="nas-path" placeholder="/AS백업">
+        <p style="font-size:11px;color:var(--text3);margin-top:5px">NAS에 미리 폴더를 만들어두세요</p>
+      </div>
+      <button onclick="saveNasConfig()" style="width:100%;padding:13px;background:var(--primary);color:white;border:none;border-radius:var(--radius-md);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:4px">설정 저장</button>
+    </div>
+
+    <div class="form-card">
+      <div class="card-title">자동 백업</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0">
+        <div>
+          <p style="font-size:15px;font-weight:500;color:var(--text)">자동 백업 사용</p>
+          <p style="font-size:12px;color:var(--text3);margin-top:2px">앱 실행 시 + 데이터 변경 시 자동 저장</p>
+        </div>
+        <label style="position:relative;display:inline-block;width:48px;height:28px;flex-shrink:0">
+          <input type="checkbox" id="auto-backup-toggle" onchange="toggleAutoBackup(this.checked)" style="opacity:0;width:0;height:0;position:absolute">
+          <span id="toggle-track" style="position:absolute;inset:0;border-radius:14px;background:var(--border2);transition:background 0.2s;cursor:pointer;">
+            <span id="toggle-thumb" style="position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:white;transition:transform 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.2)"></span>
+          </span>
+        </label>
+      </div>
+      <div style="border-top:0.5px solid var(--border);margin-top:12px;padding-top:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <p style="font-size:14px;color:var(--text2)">마지막 백업</p>
+            <p style="font-size:13px;font-weight:500;color:var(--text);margin-top:2px" id="last-backup-time">없음</p>
+          </div>
+          <button onclick="runBackupNow()" id="backup-now-btn" style="padding:9px 16px;border-radius:var(--radius-md);border:0.5px solid var(--primary);color:var(--primary);background:transparent;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">
+            지금 백업
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="card-title">백업 파일 가져오기</div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.5">NAS에 저장된 백업 파일을 불러와 데이터를 복원합니다.</p>
+      <button onclick="restoreFromNas()" style="width:100%;padding:13px;background:var(--surface2);color:var(--text);border:0.5px solid var(--border2);border-radius:var(--radius-md);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">
+        <i class="ti ti-cloud-download" style="font-size:16px;vertical-align:-2px;margin-right:6px"></i>NAS에서 불러오기
+      </button>
+    </div>
+
+    <div class="form-card">
+      <div class="card-title">엑셀 파일</div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.5">접수 데이터를 엑셀 파일로 저장하거나, 엑셀 파일에서 데이터를 불러옵니다.</p>
+      <button onclick="exportExcel()" style="width:100%;padding:13px;background:#27500A;color:white;border:none;border-radius:var(--radius-md);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;margin-bottom:10px;">
+        <i class="ti ti-file-spreadsheet" style="font-size:16px;vertical-align:-2px;margin-right:6px"></i>엑셀로 내보내기 (.xlsx)
+      </button>
+      <label style="width:100%;display:block">
+        <div style="width:100%;padding:13px;background:var(--surface2);color:var(--text);border:0.5px solid var(--border2);border-radius:var(--radius-md);font-size:14px;font-weight:600;cursor:pointer;text-align:center;box-sizing:border-box;">
+          <i class="ti ti-upload" style="font-size:16px;vertical-align:-2px;margin-right:6px"></i>엑셀에서 가져오기
+        </div>
+        <input type="file" accept=".xlsx,.xls" onchange="importExcel(this)" style="display:none">
+      </label>
+    </div>
+
+  </div>
+
+  <!-- AS 유형 관리 화면 -->
+  <div class="screen" id="screen-type-manage">
+    <div class="form-card">
+      <div class="card-title">새 유형 추가</div>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="new-type-input" placeholder="예) 냉장고 수리" style="flex:1;border:0.5px solid var(--border2);border-radius:var(--radius-sm);padding:10px 12px;font-size:15px;background:var(--surface2);color:var(--text);font-family:inherit;outline:none;" onkeydown="if(event.key==='Enter')addType()">
+        <button onclick="addType()" style="padding:10px 18px;background:var(--primary);color:white;border:none;border-radius:var(--radius-sm);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap">추가</button>
+      </div>
+    </div>
+    <div class="form-card">
+      <div class="card-title">등록된 유형</div>
+      <div id="type-list"></div>
+    </div>
+  </div>
+
+  <!-- 상태 선택 모달 -->
+  <div class="modal-overlay" id="statusModal" onclick="closeStatusModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-title" style="margin-bottom:16px">상태 변경</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button class="status-opt-btn" onclick="applyStatus('new')">
+          <span class="as-status s-new" style="font-size:13px;padding:4px 12px">접수완료</span>
+          <span style="font-size:13px;color:var(--text2);margin-left:10px">접수가 완료된 상태</span>
+        </button>
+        <button class="status-opt-btn" onclick="applyStatus('progress')">
+          <span class="as-status s-progress" style="font-size:13px;padding:4px 12px">처리 중</span>
+          <span style="font-size:13px;color:var(--text2);margin-left:10px">수리/처리가 진행 중인 상태</span>
+        </button>
+        <button class="status-opt-btn" onclick="applyStatus('done')">
+          <span class="as-status s-done" style="font-size:13px;padding:4px 12px">처리 완료</span>
+          <span style="font-size:13px;color:var(--text2);margin-left:10px">모든 처리가 완료된 상태</span>
+        </button>
+      </div>
+      <button class="modal-cancel" onclick="closeStatusModal()" style="width:100%;margin-top:14px">취소</button>
+    </div>
+  </div>
+
+  <!-- 삭제 확인 모달 -->
+  <div class="modal-overlay" id="deleteModal" onclick="closeModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-title">접수를 삭제할까요?</div>
+      <div class="modal-desc" id="modalDesc">삭제하면 되돌릴 수 없습니다.</div>
+      <div class="modal-btns">
+        <button class="modal-cancel" onclick="closeDeleteModal()">취소</button>
+        <button class="modal-confirm" onclick="deleteConfirmed()">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="fab" id="fabBtn" onclick="showTab('form')">
+    <i class="ti ti-plus"></i>
+  </button>
+
+  <div class="bottom-safe"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── 데이터 ──────────────────────────────────────────────
+let asData = JSON.parse(localStorage.getItem('asData') || 'null') || [
+  {id:'AS-2026-012',name:'김민준',phone:'010-1234-5678',type:'스마트폰 수리',model:'화면 깨짐',symptom:'액정 교체 완료',cost:80000,status:'new',date:'2026.05.12'},
+  {id:'AS-2026-011',name:'이서연',phone:'010-2345-6789',type:'노트북 수리',model:'전원 불량',symptom:'배터리 교체 진행 중',cost:150000,status:'progress',date:'2026.05.11'},
+  {id:'AS-2026-010',name:'박준호',phone:'010-3456-7890',type:'태블릿 수리',model:'배터리 불량',symptom:'배터리 교체 완료',cost:90000,status:'done',date:'2026.05.09'},
+  {id:'AS-2026-009',name:'최유진',phone:'010-4567-8901',type:'스마트폰 수리',model:'충전 불가',symptom:'부품 입고 대기',cost:50000,status:'waiting',date:'2026.05.08'},
+  {id:'AS-2026-008',name:'박준호',phone:'010-3456-7890',type:'노트북 수리',model:'키보드 오작동',symptom:'키보드 교체 완료',cost:120000,status:'done',date:'2026.05.06'},
+];
+
+let asTypes = JSON.parse(localStorage.getItem('asTypes') || 'null') || [
+  '스마트폰 수리', '노트북 수리', '태블릿 수리', '데스크탑 수리', '가전제품 수리', '기타'
+];
+
+const statusMap = {new:'접수완료', progress:'처리 중', done:'처리 완료'};
+let currentScreen = 'home';
+let prevScreen = null;
+let homeFilterVal = 'all';
+let homeSearchVal = '';
+
+function saveTypes() { localStorage.setItem('asTypes', JSON.stringify(asTypes)); }
+function fmt(n) { return '₩' + Number(n).toLocaleString(); }
+function nextId() {
+  const max = asData.reduce((a,d) => Math.max(a, parseInt(d.id.split('-')[2])||0), 0);
+  return 'AS-2026-' + String(max+1).padStart(3,'0');
+}
+
+function populateTypeSelect() {
+  const sel = document.getElementById('f-type');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">선택하세요</option>' +
+    asTypes.map(t => `<option value="${t}"${t===cur?' selected':''}>${t}</option>`).join('');
+}
+
+function renderTypeList() {
+  const c = document.getElementById('type-list');
+  if (!c) return;
+  if (asTypes.length === 0) {
+    c.innerHTML = '<div style="color:var(--text3);font-size:14px;padding:8px 0">등록된 유형이 없습니다</div>';
+    return;
+  }
+  c.innerHTML = asTypes.map((t, i) => `
+    <div class="type-row" data-index="${i}" style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:0.5px solid var(--border);touch-action:none;user-select:none;">
+      <span class="drag-handle" style="color:var(--text3);cursor:grab;font-size:22px;flex-shrink:0;line-height:1;padding:2px 4px;" title="드래그하여 순서 변경">
+        <i class="ti ti-grip-vertical"></i>
+      </span>
+      <span style="font-size:15px;color:var(--text);flex:1">${t}</span>
+      <button onclick="removeType(${i})" style="background:none;border:none;color:#E24B4A;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;padding:4px 8px;flex-shrink:0;">삭제</button>
+    </div>`).join('');
+  initDragSort(c);
+}
+
+function initDragSort(container) {
+  let dragging = null, startY = 0, startIndex = 0, currentIndex = 0;
+  const rows = () => [...container.querySelectorAll('.type-row')];
+
+  function getIndex(el) { return parseInt(el.dataset.index); }
+
+  function onPointerDown(e) {
+    const row = e.currentTarget.closest('.type-row');
+    if (!row) return;
+    dragging = row;
+    startIndex = getIndex(row);
+    currentIndex = startIndex;
+    startY = e.touches ? e.touches[0].clientY : e.clientY;
+    row.style.opacity = '0.5';
+    row.style.background = 'var(--surface2)';
+    e.preventDefault();
+  }
+
+  function onPointerMove(e) {
+    if (!dragging) return;
+    const y = e.touches ? e.touches[0].clientY : e.clientY;
+    const dy = y - startY;
+    const allRows = rows();
+    const rowH = dragging.offsetHeight;
+    const newIndex = Math.max(0, Math.min(allRows.length - 1, startIndex + Math.round(dy / rowH)));
+    if (newIndex !== currentIndex) {
+      currentIndex = newIndex;
+      const ref = allRows[newIndex];
+      if (newIndex < startIndex || newIndex < getIndex(dragging)) {
+        container.insertBefore(dragging, ref);
+      } else {
+        container.insertBefore(dragging, ref.nextSibling);
+      }
+    }
+    e.preventDefault();
+  }
+
+  function onPointerUp() {
+    if (!dragging) return;
+    dragging.style.opacity = '';
+    dragging.style.background = '';
+    // 새 순서로 asTypes 재정렬
+    const newOrder = rows().map(r => asTypes[getIndex(r)]);
+    asTypes = newOrder;
+    saveTypes();
+    populateTypeSelect();
+    renderTypeList();
+    dragging = null;
+  }
+
+  rows().forEach(row => {
+    const handle = row.querySelector('.drag-handle');
+    handle.addEventListener('touchstart', onPointerDown, { passive: false });
+    handle.addEventListener('mousedown', onPointerDown);
+  });
+  container.addEventListener('touchmove', onPointerMove, { passive: false });
+  container.addEventListener('mousemove', onPointerMove);
+  container.addEventListener('touchend', onPointerUp);
+  container.addEventListener('mouseup', onPointerUp);
+}
+
+function addType() {
+  const inp = document.getElementById('new-type-input');
+  const val = inp.value.trim();
+  if (!val) { showToast('유형명을 입력해주세요'); return; }
+  if (asTypes.includes(val)) { showToast('이미 존재하는 유형입니다'); return; }
+  asTypes.push(val);
+  saveTypes();
+  inp.value = '';
+  renderTypeList();
+  populateTypeSelect();
+  showToast('유형이 추가되었습니다 ✓');
+}
+
+function removeType(i) {
+  asTypes.splice(i, 1);
+  saveTypes();
+  renderTypeList();
+  populateTypeSelect();
+  showToast('유형이 삭제되었습니다');
+}
+
+// ── 날짜 ────────────────────────────────────────────────
+(function(){
+  const days = ['일','월','화','수','목','금','토'];
+  const d = new Date();
+  document.getElementById('todayDate').textContent =
+    `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${days[d.getDay()]}요일`;
+})();
+
+// ── 통계 카드 ────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('statTotal').textContent = asData.length;
+  document.getElementById('statNew').textContent = asData.filter(d=>d.status==='new').length;
+  document.getElementById('statProgress').textContent = asData.filter(d=>d.status==='progress').length;
+  document.getElementById('statDone').textContent = asData.filter(d=>d.status==='done').length;
+}
+
+// ── 홈 리스트 ────────────────────────────────────────────
+function renderHomeList() {
+  let data = asData;
+  if (homeFilterVal !== 'all') data = data.filter(d => d.status === homeFilterVal);
+  if (homeSearchVal) data = data.filter(d =>
+    d.name.includes(homeSearchVal) || d.id.toLowerCase().includes(homeSearchVal.toLowerCase())
+  );
+  const c = document.getElementById('homeList');
+  if (data.length === 0) {
+    c.innerHTML = '<div class="empty"><i class="ti ti-clipboard-x"></i>접수 내역이 없습니다</div>';
+    return;
+  }
+  c.innerHTML = data.map(d => `
+    <div class="swipe-wrap" id="wrap-${d.id}">
+      <button class="swipe-delete-btn" onclick="swipeDelete('${d.id}')"><i class="ti ti-trash"></i>삭제</button>
+      <div class="swipe-inner" id="inner-${d.id}"
+        ontouchstart="swipeStart(event,'${d.id}')"
+        ontouchmove="swipeMove(event,'${d.id}')"
+        ontouchend="swipeEnd(event,'${d.id}')">
+        <div class="as-card" onclick="swipeTap('${d.id}')">
+          <div class="as-top">
+            <span class="as-id">${d.id}</span>
+            <span class="as-status s-${d.status}">${statusMap[d.status]}</span>
+          </div>
+          <div class="as-name">${d.name}</div>
+          <div class="as-desc">${d.type}${d.model?' · '+d.model:''} — ${d.symptom}</div>
+          <div class="as-footer"><i class="ti ti-calendar" style="font-size:13px"></i>${d.date} &nbsp;·&nbsp; ${fmt(d.cost)}</div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function filterHome(v) { homeSearchVal = v; renderHomeList(); }
+function setFilter(s, btn) {
+  homeFilterVal = s;
+  document.querySelectorAll('#homeFilters .chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderHomeList();
+}
+
+// ── 고객 리스트 ──────────────────────────────────────────
+function renderCustomers(q='') {
+  const names = {};
+  asData.forEach(d => {
+    if (!names[d.name]) names[d.name] = {phone:d.phone, count:0};
+    names[d.name].count++;
+  });
+  const list = Object.entries(names).filter(([n]) => n.includes(q));
+  const c = document.getElementById('customerList');
+  if (list.length === 0) {
+    c.innerHTML = '<div class="empty"><i class="ti ti-user-x"></i>고객이 없습니다</div>';
+    return;
+  }
+  c.innerHTML = `<div class="section-title" style="margin-bottom:10px">고객 목록 (${list.length}명)</div>` +
+    list.map(([name, info]) => `
+      <div class="customer-card">
+        <div class="avatar">${name.slice(0,2)}</div>
+        <div>
+          <div class="cust-name">${name}</div>
+          <div class="cust-info">${info.phone} · AS ${info.count}건</div>
+        </div>
+      </div>`).join('');
+}
+function filterCustomers(v) { renderCustomers(v); }
+
+// ── 통계 화면 ────────────────────────────────────────────
+function buildStats() {
+  const months = ['1월','2월','3월','4월','5월'];
+  const vals = [7,9,11,8,asData.length];
+  const max = Math.max(...vals);
+  document.getElementById('monthChart').innerHTML = months.map((m,i)=>`
+    <div class="chart-row">
+      <span class="chart-lbl">${m}</span>
+      <div class="bar-bg"><div class="bar-fill" style="width:${Math.round(vals[i]/max*100)}%;background:#7F77DD"></div></div>
+      <span class="bar-val">${vals[i]}</span>
+    </div>`).join('');
+
+  const types = {};
+  asData.forEach(d => { types[d.type] = (types[d.type]||0)+1; });
+  const tmax = Math.max(...Object.values(types));
+  const colors = ['#7F77DD','#AFA9EC','#5DCAA5','#1D9E75','#D3D1C7'];
+  document.getElementById('typeChart').innerHTML = Object.entries(types)
+    .sort((a,b)=>b[1]-a[1])
+    .map(([t,v],i)=>`
+      <div class="chart-row">
+        <span class="chart-lbl">${t}</span>
+        <div class="bar-bg"><div class="bar-fill" style="width:${Math.round(v/tmax*100)}%;background:${colors[i%colors.length]}"></div></div>
+        <span class="bar-val">${v}</span>
+      </div>`).join('');
+
+  const costs = asData.filter(d=>d.cost>0).map(d=>d.cost);
+  const avg = costs.length ? Math.round(costs.reduce((a,b)=>a+b,0)/costs.length) : 0;
+  document.getElementById('avgCost').textContent = avg ? fmt(avg) : '-';
+}
+
+// ── 폼 제출 ──────────────────────────────────────────────
+let editingId = null; // 수정 중인 접수 ID (null이면 신규)
+
+function openEditForm() {
+  const id = document.getElementById('d-id').textContent;
+  const d = asData.find(x => x.id === id);
+  if (!d) return;
+  editingId = id;
+  prevScreen = currentScreen;
+  goToScreen('form');
+  populateTypeSelect();
+  document.getElementById('form-title').textContent = '접수 수정';
+  document.getElementById('submit-btn-label').textContent = '수정 저장';
+  document.getElementById('f-client').value = d.client || '';
+  document.getElementById('f-name').value = d.name;
+  document.getElementById('f-phone').value = d.phone;
+  document.getElementById('f-date').value = d.date ? d.date.replace(/\./g, '-') : '';
+  document.getElementById('f-type').value = d.type;
+  document.getElementById('f-model').value = d.model || '';
+  document.getElementById('f-symptom').value = d.symptom || '';
+  document.getElementById('f-cost').value = d.cost || '';
+  const doneDateInp = document.getElementById('f-donedate');
+  doneDateInp.value = d.doneDate ? d.doneDate.replace(/\./g, '-') : '';
+  onDoneDateChange(doneDateInp.value);
+}
+
+function submitForm() {
+  const name = document.getElementById('f-name').value.trim();
+  const phone = document.getElementById('f-phone').value.trim();
+  const type = document.getElementById('f-type').value;
+  if (!name || !phone || !type) { showToast('필수 항목을 입력해주세요'); return; }
+  const doneDateRaw = document.getElementById('f-donedate').value;
+  const doneDateFmt = doneDateRaw ? doneDateRaw.replace(/-/g,'.') : '';
+  const dateRaw = document.getElementById('f-date').value;
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+  const dateFmt = dateRaw ? dateRaw.replace(/-/g,'.') : todayStr;
+
+  if (editingId) {
+    const idx = asData.findIndex(x => x.id === editingId);
+    if (idx !== -1) {
+      const existing = asData[idx];
+      asData[idx] = {
+        ...existing,
+        client: document.getElementById('f-client').value.trim(),
+        name, phone, type,
+        date: dateFmt,
+        model: document.getElementById('f-model').value.trim(),
+        symptom: document.getElementById('f-symptom').value.trim(),
+        doneDate: doneDateFmt,
+        cost: parseInt(document.getElementById('f-cost').value)||0,
+        status: doneDateFmt ? 'done' : (existing.status === 'done' ? 'progress' : existing.status),
+      };
+    }
+    saveData();
+    const savedId = editingId;
+    editingId = null;
+    clearForm();
+    showToast('수정되었습니다 ✓');
+    showDetail(savedId);
+  } else {
+    const item = {
+      id: nextId(),
+      client: document.getElementById('f-client').value.trim(),
+      name, phone, type,
+      date: dateFmt,
+      model: document.getElementById('f-model').value.trim(),
+      symptom: document.getElementById('f-symptom').value.trim(),
+      doneDate: doneDateFmt,
+      cost: parseInt(document.getElementById('f-cost').value)||0,
+      status: doneDateFmt ? 'done' : 'new',
+    };
+    asData.unshift(item);
+    saveData();
+    clearForm();
+    showToast(doneDateFmt ? '접수 등록 및 처리완료 처리됐습니다 ✓' : '접수가 등록되었습니다 ✓');
+    showTab('home');
+  }
+}
+
+function clearForm() {
+  document.getElementById('f-client').value='';
+  document.getElementById('f-name').value='';
+  document.getElementById('f-phone').value='';
+  document.getElementById('f-date').value='';
+  document.getElementById('f-type').value='';
+  document.getElementById('f-model').value='';
+  document.getElementById('f-symptom').value='';
+  document.getElementById('f-donedate').value='';
+  document.getElementById('f-cost').value='';
+  document.getElementById('form-title').textContent = '신규 접수';
+  document.getElementById('submit-btn-label').textContent = '접수 등록';
+  onDoneDateChange('');
+  editingId = null;
+}
+
+function onDoneDateChange(val) {
+  // 날짜 입력 시 시각적 피드백
+  const inp = document.getElementById('f-donedate');
+  if (val) {
+    inp.style.borderColor = '#27500A';
+    inp.style.background = '#EAF3DE';
+    inp.style.color = '#27500A';
+    showToast('저장 시 자동으로 완료처리됩니다');
+  } else {
+    inp.style.borderColor = '';
+    inp.style.background = '';
+    inp.style.color = '';
+  }
+}
+
+// ── 상세 ─────────────────────────────────────────────────
+function showDetail(id) {
+  // detail→detail 전환(상태변경)이면 prevScreen 유지, 아니면 현재 화면 저장
+  if (currentScreen !== 'detail') prevScreen = currentScreen;
+  const d = asData.find(x=>x.id===id);
+  if (!d) return;
+  document.getElementById('d-id').textContent = d.id;
+  document.getElementById('d-client').textContent = d.client ? `발주처: ${d.client}` : '';
+  document.getElementById('d-name').textContent = d.name;
+  document.getElementById('d-phone').textContent = d.phone;
+  const s = document.getElementById('d-status');
+  s.textContent = statusMap[d.status];
+  s.className = 'as-status s-'+d.status;
+  document.getElementById('d-type').textContent = d.type;
+  document.getElementById('d-model').textContent = d.model||'-';
+  document.getElementById('d-symptom').textContent = d.symptom||'-';
+  document.getElementById('d-cost').textContent = fmt(d.cost);
+  document.getElementById('d-date').textContent = d.date;
+
+  // 완료 일자 행
+  const doneDateRow = document.getElementById('d-donedate-row');
+  if (d.doneDate) {
+    document.getElementById('d-donedate').textContent = d.doneDate;
+    doneDateRow.style.display = 'flex';
+  } else {
+    doneDateRow.style.display = 'none';
+  }
+
+  const isProgress = d.status === 'progress' || d.status === 'done';
+  const isDone = d.status === 'done';
+
+  document.getElementById('dot-diag').className = 'tl-dot' + (isProgress ? '' : ' pending');
+  document.getElementById('lbl-diag').className = 'tl-label' + (isProgress ? '' : ' pending');
+  document.getElementById('time-diag').textContent = isProgress ? d.date : '대기';
+  document.getElementById('dot-done').className = 'tl-dot' + (isDone ? '' : ' pending');
+  document.getElementById('lbl-done').className = 'tl-label' + (isDone ? '' : ' pending');
+  document.getElementById('time-done').textContent = isDone ? (d.doneDate || d.date) : '대기';
+  goToScreen('detail');
+}
+
+function changeStatus() {
+  // 현재 선택된 상태 강조
+  const id = document.getElementById('d-id').textContent;
+  const d = asData.find(x=>x.id===id);
+  if (!d) return;
+  document.querySelectorAll('.status-opt-btn').forEach(btn => {
+    btn.style.borderColor = '';
+    btn.style.background = '';
+  });
+  const btns = document.querySelectorAll('.status-opt-btn');
+  const idx = ['new','progress','done'].indexOf(d.status);
+  if (idx >= 0) {
+    btns[idx].style.borderColor = 'var(--primary)';
+    btns[idx].style.background = 'var(--primary-light)';
+  }
+  document.getElementById('statusModal').classList.add('show');
+}
+
+function applyStatus(status) {
+  const id = document.getElementById('d-id').textContent;
+  const d = asData.find(x=>x.id===id);
+  if (!d) return;
+  d.status = status;
+  // 처리 완료 선택 시 완료일자 없으면 오늘 날짜 자동 입력
+  if (status === 'done' && !d.doneDate) {
+    const now = new Date();
+    d.doneDate = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+  }
+  // 접수완료/처리 중으로 되돌리면 완료일자 제거
+  if (status !== 'done') d.doneDate = '';
+  saveData();
+  document.getElementById('statusModal').classList.remove('show');
+  showDetail(id);
+  showToast('상태가 변경되었습니다: ' + statusMap[status]);
+}
+
+function closeStatusModal(e) {
+  if (!e || e.target === document.getElementById('statusModal')) {
+    document.getElementById('statusModal').classList.remove('show');
+  }
+}
+
+// ── 삭제 ─────────────────────────────────────────────────
+let deleteTargetId = null;
+
+function confirmDelete() {
+  const id = document.getElementById('d-id').textContent;
+  const d = asData.find(x=>x.id===id);
+  if (!d) return;
+  deleteTargetId = id;
+  document.getElementById('modalDesc').textContent = `[${d.id}] ${d.name}님의 접수를 삭제합니다. 되돌릴 수 없습니다.`;
+  document.getElementById('deleteModal').classList.add('show');
+}
+
+function swipeDelete(id) {
+  const d = asData.find(x=>x.id===id);
+  if (!d) return;
+  deleteTargetId = id;
+  document.getElementById('modalDesc').textContent = `[${d.id}] ${d.name}님의 접수를 삭제합니다. 되돌릴 수 없습니다.`;
+  document.getElementById('deleteModal').classList.add('show');
+}
+
+function closeDeleteModal() {
+  document.getElementById('deleteModal').classList.remove('show');
+  // 스와이프 열린 것 닫기
+  document.querySelectorAll('.swipe-inner').forEach(el => el.style.transform = '');
+  deleteTargetId = null;
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('deleteModal')) closeDeleteModal();
+}
+
+function deleteConfirmed() {
+  if (!deleteTargetId) return;
+  asData = asData.filter(x => x.id !== deleteTargetId);
+  deleteTargetId = null;
+  document.getElementById('deleteModal').classList.remove('show');
+  saveData();
+  showToast('접수가 삭제되었습니다');
+  showTab('home');
+}
+
+// ── 스와이프 삭제 ─────────────────────────────────────────
+const swipeState = {};
+
+function swipeStart(e, id) {
+  swipeState[id] = { startX: e.touches[0].clientX, moved: false };
+}
+
+function swipeMove(e, id) {
+  const st = swipeState[id];
+  if (!st) return;
+  const dx = e.touches[0].clientX - st.startX;
+  if (dx > 0) return;
+  st.moved = true;
+  const clamped = Math.max(dx, -80);
+  document.getElementById('inner-'+id).style.transform = `translateX(${clamped}px)`;
+  e.preventDefault();
+}
+
+function swipeEnd(e, id) {
+  const st = swipeState[id];
+  if (!st) return;
+  const dx = e.changedTouches[0].clientX - st.startX;
+  const inner = document.getElementById('inner-'+id);
+  if (dx < -50) {
+    inner.style.transform = 'translateX(-80px)';
+  } else {
+    inner.style.transform = '';
+  }
+}
+
+function swipeTap(id) {
+  const inner = document.getElementById('inner-'+id);
+  if (inner && inner.style.transform === 'translateX(-80px)') {
+    inner.style.transform = '';
+    return;
+  }
+  showDetail(id);
+}
+
+// ── 화면 전환 ────────────────────────────────────────────
+function goToScreen(name) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  currentScreen = name;
+  const titles = {home:'AS 관리',customers:'고객 관리',stats:'통계/리포트',form:'신규 접수',detail:'접수 상세','type-manage':'AS 유형 관리',settings:'설정'};
+  document.getElementById('headerTitle').textContent = titles[name]||'AS 관리';
+  const isMain = ['home','customers','stats','settings'].includes(name);
+  document.getElementById('tabBar').style.display = isMain ? 'flex' : 'none';
+  document.getElementById('backBtn').style.display = isMain ? 'none' : 'block';
+  document.getElementById('fabBtn').style.display = (name==='form'||name==='type-manage'||name==='settings') ? 'none' : 'flex';
+  document.getElementById('headerAction').style.display = ['home','customers','stats'].includes(name) ? 'block' : 'none';
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  const tabMap = {home:'tab-home',customers:'tab-customers',stats:'tab-stats',settings:'tab-settings'};
+  if (tabMap[name]) document.getElementById(tabMap[name]).classList.add('active');
+}
+
+function showTab(name) {
+  if (['home','customers','stats','settings'].includes(name)) prevScreen = null;
+  else prevScreen = currentScreen;
+  goToScreen(name);
+  updateStats();
+  if (name==='home') renderHomeList();
+  if (name==='customers') renderCustomers();
+  if (name==='stats') buildStats();
+  if (name==='form') { populateTypeSelect(); if (!editingId) clearForm(); }
+  if (name==='type-manage') renderTypeList();
+  if (name==='settings') loadSettingsUI();
+}
+
+function goBack() {
+  const target = prevScreen || 'home';
+  prevScreen = null;
+  showTab(target);
+}
+
+// ── NAS 백업 ──────────────────────────────────────────────
+function getNasConfig() {
+  return JSON.parse(localStorage.getItem('nasConfig') || '{}');
+}
+
+function saveNasConfig() {
+  const host = document.getElementById('nas-host').value.trim();
+  const port = document.getElementById('nas-port').value.trim() || '5006';
+  const user = document.getElementById('nas-user').value.trim();
+  const pass = document.getElementById('nas-pass').value;
+  const path = document.getElementById('nas-path').value.trim() || '/AS백업';
+  if (!host || !user || !pass) { showToast('NAS 주소, 사용자 이름, 비밀번호를 입력해주세요'); return; }
+  const cfg = { host, port, user, pass, path };
+  localStorage.setItem('nasConfig', JSON.stringify(cfg));
+  showToast('설정이 저장되었습니다 ✓');
+}
+
+function toggleAutoBackup(enabled) {
+  localStorage.setItem('autoBackup', enabled ? '1' : '0');
+  updateToggleUI(enabled);
+  if (enabled) showToast('자동 백업이 활성화되었습니다');
+  else showToast('자동 백업이 비활성화되었습니다');
+}
+
+function updateToggleUI(enabled) {
+  const track = document.getElementById('toggle-track');
+  const thumb = document.getElementById('toggle-thumb');
+  if (!track) return;
+  track.style.background = enabled ? 'var(--primary)' : 'var(--border2)';
+  thumb.style.transform = enabled ? 'translateX(20px)' : '';
+  document.getElementById('auto-backup-toggle').checked = enabled;
+}
+
+function loadSettingsUI() {
+  const cfg = getNasConfig();
+  if (cfg.host) document.getElementById('nas-host').value = cfg.host;
+  if (cfg.port) document.getElementById('nas-port').value = cfg.port;
+  if (cfg.user) document.getElementById('nas-user').value = cfg.user;
+  if (cfg.pass) document.getElementById('nas-pass').value = cfg.pass;
+  if (cfg.path) document.getElementById('nas-path').value = cfg.path;
+  const auto = localStorage.getItem('autoBackup') === '1';
+  updateToggleUI(auto);
+  const lastTime = localStorage.getItem('lastBackupTime');
+  document.getElementById('last-backup-time').textContent = lastTime || '없음';
+}
+
+async function runBackupNow() {
+  const cfg = getNasConfig();
+  if (!cfg.host || !cfg.user || !cfg.pass) {
+    showToast('먼저 NAS 설정을 저장해주세요');
+    showTab('settings');
+    return;
+  }
+  const btn = document.getElementById('backup-now-btn');
+  if (btn) { btn.textContent = '백업 중...'; btn.disabled = true; }
+  try {
+    await uploadToNas(cfg);
+    const now = new Date();
+    const timeStr = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    localStorage.setItem('lastBackupTime', timeStr);
+    const el = document.getElementById('last-backup-time');
+    if (el) el.textContent = timeStr;
+    showToast('백업 완료 ✓ ' + timeStr);
+  } catch(e) {
+    showToast('백업 실패: ' + (e.message || '연결 오류'));
+  } finally {
+    if (btn) { btn.textContent = '지금 백업'; btn.disabled = false; }
+  }
+}
+
+async function uploadToNas(cfg) {
+  const backup = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    asData,
+    asTypes
+  };
+  const json = JSON.stringify(backup, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+
+  const now = new Date();
+  const fname = `as_backup_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}.json`;
+  const savePath = (cfg.path.endsWith('/') ? cfg.path : cfg.path + '/') + fname;
+
+  // WebDAV MKCOL (폴더 없을 때 대비)
+  const base = `https://${cfg.host}:${cfg.port}`;
+  const creds = btoa(`${cfg.user}:${cfg.pass}`);
+  const headers = { 'Authorization': 'Basic ' + creds };
+
+  // 폴더 생성 시도 (이미 있으면 무시)
+  try {
+    await fetch(`${base}${cfg.path}`, { method: 'MKCOL', headers });
+  } catch(_) {}
+
+  const res = await fetch(`${base}${savePath}`, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: blob
+  });
+  if (!res.ok && res.status !== 201 && res.status !== 204) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+}
+
+async function restoreFromNas() {
+  const cfg = getNasConfig();
+  if (!cfg.host || !cfg.user || !cfg.pass) {
+    showToast('먼저 NAS 설정을 저장해주세요');
+    return;
+  }
+  const fname = prompt('불러올 파일명을 입력하세요\n예) as_backup_20260512_1030.json');
+  if (!fname) return;
+  try {
+    const base = `https://${cfg.host}:${cfg.port}`;
+    const creds = btoa(`${cfg.user}:${cfg.pass}`);
+    const savePath = (cfg.path.endsWith('/') ? cfg.path : cfg.path + '/') + fname;
+    const res = await fetch(`${base}${savePath}`, {
+      headers: { 'Authorization': 'Basic ' + creds }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.asData) { asData = data.asData; saveData(); }
+    if (data.asTypes) { asTypes = data.asTypes; saveTypes(); }
+    showToast('복원 완료 ✓');
+    showTab('home');
+  } catch(e) {
+    showToast('복원 실패: ' + (e.message || '파일을 찾을 수 없습니다'));
+  }
+}
+
+// saveData 후 자동 백업 트리거
+function saveData() {
+  localStorage.setItem('asData', JSON.stringify(asData));
+  if (localStorage.getItem('autoBackup') === '1') {
+    const cfg = getNasConfig();
+    if (cfg.host && cfg.user && cfg.pass) {
+      uploadToNas(cfg).then(() => {
+        const now = new Date();
+        const t = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        localStorage.setItem('lastBackupTime', t);
+      }).catch(()=>{});
+    }
+  }
+}
+
+// ── 엑셀 내보내기 ─────────────────────────────────────────
+function exportExcel() {
+  if (asData.length === 0) { showToast('내보낼 데이터가 없습니다'); return; }
+
+  const statusLabel = { new:'접수완료', progress:'처리 중', done:'처리 완료' };
+  const rows = asData.map(d => ({
+    '접수번호': d.id,
+    '접수날짜': d.date || '',
+    '발주처': d.client || '',
+    '고객명': d.name || '',
+    '연락처': d.phone || '',
+    'AS유형': d.type || '',
+    '고장증상': d.model || '',
+    '처리내역': d.symptom || '',
+    '처리완료일자': d.doneDate || '',
+    '예상수리비': d.cost || 0,
+    '처리상태': statusLabel[d.status] || d.status,
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+
+  // 열 너비 설정
+  ws['!cols'] = [
+    {wch:14},{wch:12},{wch:16},{wch:10},{wch:14},
+    {wch:14},{wch:20},{wch:24},{wch:14},{wch:12},{wch:10}
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'AS접수내역');
+
+  const now = new Date();
+  const fname = `AS접수내역_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.xlsx`;
+  XLSX.writeFile(wb, fname);
+  showToast('엑셀 파일로 저장됐습니다 ✓');
+}
+
+// ── 엑셀 가져오기 ─────────────────────────────────────────
+function importExcel(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws);
+      if (rows.length === 0) { showToast('데이터가 없습니다'); return; }
+
+      const statusReverse = { '접수완료':'new', '처리 중':'progress', '처리 완료':'done' };
+      const imported = rows.map((r, i) => ({
+        id: r['접수번호'] || nextId(),
+        date: String(r['접수날짜'] || ''),
+        client: String(r['발주처'] || ''),
+        name: String(r['고객명'] || ''),
+        phone: String(r['연락처'] || ''),
+        type: String(r['AS유형'] || ''),
+        model: String(r['고장증상'] || ''),
+        symptom: String(r['처리내역'] || ''),
+        doneDate: String(r['처리완료일자'] || ''),
+        cost: parseInt(r['예상수리비']) || 0,
+        status: statusReverse[r['처리상태']] || 'new',
+      }));
+
+      if (!confirm(`${imported.length}건을 가져옵니다.\n기존 데이터에 추가됩니다. 계속할까요?`)) return;
+      // 중복 접수번호 제외하고 추가
+      const existingIds = new Set(asData.map(d => d.id));
+      const newItems = imported.filter(d => !existingIds.has(d.id));
+      asData = [...newItems, ...asData];
+      saveData();
+      showToast(`${newItems.length}건 추가됐습니다 ✓`);
+      showTab('home');
+    } catch(err) {
+      showToast('파일 읽기 실패: ' + err.message);
+    }
+    input.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ── 초기 렌더 ────────────────────────────────────────────
+updateStats();
+renderHomeList();
+populateTypeSelect();
+</script>
+</body>
+</html>
